@@ -9,33 +9,57 @@ export default {
       });
     }
 
+    const incoming = new URL(request.url);
+
+    const allowedPaths = [
+      "/sshws",
+      "/vless",
+      "/vmess",
+      "/trojan"
+    ];
+
+    if (!allowedPaths.includes(incoming.pathname)) {
+      return new Response("Invalid WebSocket Path", {
+        status: 404
+      });
+    }
+
     try {
-      const upstream = await fetch(
-        "https://vpn.bizku.my.id/sshws",
-        {
-          headers: {
-            Upgrade: "websocket"
-          }
-        }
+      const target = new URL(
+        incoming.pathname + incoming.search,
+        "https://vpn.bizku.my.id"
       );
 
+      const headers = new Headers(request.headers);
+
+      headers.set("Host", "vpn.bizku.my.id");
+      headers.set("Upgrade", "websocket");
+
+      const upstream = await fetch(target.toString(), {
+        method: "GET",
+        headers,
+        redirect: "manual"
+      });
+
       console.log(
-        "Origin status:",
-        upstream.status,
-        upstream.statusText
+        "Path:", incoming.pathname,
+        "Status:", upstream.status
       );
 
       if (upstream.webSocket) {
-        console.log("WebSocket handshake successful");
-        return upstream;
+        return new Response(null, {
+          status: 101,
+          webSocket: upstream.webSocket
+        });
       }
 
       const body = await upstream.text();
 
       return new Response(
         "Origin WebSocket rejected\n" +
-        "Status: " + upstream.status + "\n" +
-        "Response: " + body,
+        "Path: " + incoming.pathname +
+        "\nStatus: " + upstream.status +
+        "\nResponse: " + body,
         {
           status: 502,
           headers: {
@@ -45,10 +69,10 @@ export default {
       );
 
     } catch (error) {
-      console.log("Worker fetch error:", error);
+      console.log("Worker error:", error);
 
       return new Response(
-        "Worker fetch error: " + String(error),
+        "Worker error: " + String(error),
         {
           status: 502
         }
