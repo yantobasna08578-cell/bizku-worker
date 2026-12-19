@@ -13,9 +13,9 @@ export default {
       });
     }
 
-    // Path layanan WebSocket terbaru
+    // Path WebSocket terbaru
     const allowedPaths = [
-      "/sshws",
+      "/gows",
       "/vless-ws",
       "/vmess-ws",
       "/trojan-ws"
@@ -27,6 +27,7 @@ export default {
       });
     }
 
+    // Validasi WebSocket
     const upgrade = request.headers.get("Upgrade");
 
     if (upgrade?.toLowerCase() !== "websocket") {
