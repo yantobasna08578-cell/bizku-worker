@@ -1,10 +1,11 @@
+
 export default {
   async fetch(request) {
     const incoming = new URL(request.url);
     const path = incoming.pathname;
 
     // Health check
-    if (path === "/" || path === "/check") {
+    if (path === "/" || path === "/check" || path === "/health") {
       return new Response("OK", {
         status: 200,
         headers: {
@@ -13,21 +14,54 @@ export default {
       });
     }
 
-    // Path WebSocket terbaru
+    // Allowed WebSocket paths
     const allowedPaths = [
+      // SSH WebSocket
       "/gows",
+      "/sshws",
+      "/ssh",
+      "/ws",
+      "/websocket",
+      "/ssh-websocket",
+      "/ws-ssh",
+      "/slowdns",
+      "/ssh-ws",
+
+      // Enhanced
+      "/enhanced",
+      "/enhanced-ws",
+      "/httpupgrade",
+      "/http-upgrade",
+      "/upgrade",
+      "/custom",
+      "/custom-ws",
+
+      // VLESS
+      "/vless",
       "/vless-ws",
+      "/vless/",
+      "/vlessws",
+
+      // VMess
+      "/vmess",
       "/vmess-ws",
-      "/trojan-ws"
+      "/vmess/",
+      "/vmessws",
+
+      // Trojan
+      "/trojan",
+      "/trojan-ws",
+      "/trojan/",
+      "/trojanws"
     ];
 
     if (!allowedPaths.includes(path)) {
-      return new Response("Invalid WebSocket Path", {
+      return new Response("Invalid WebSocket Path: " + path, {
         status: 404
       });
     }
 
-    // Validasi WebSocket
+    // Validate WebSocket
     const upgrade = request.headers.get("Upgrade");
 
     if (upgrade?.toLowerCase() !== "websocket") {
@@ -52,7 +86,10 @@ export default {
         redirect: "manual"
       });
 
-      console.log("Path:", path, "Status:", upstream.status);
+      console.log(
+        "Path:", path,
+        "Status:", upstream.status
+      );
 
       if (upstream.webSocket) {
         return new Response(null, {
@@ -79,9 +116,10 @@ export default {
     } catch (error) {
       console.log("Worker error:", error);
 
-      return new Response("Worker error: " + String(error), {
-        status: 502
-      });
+      return new Response(
+        "Worker error: " + String(error),
+        { status: 502 }
+      );
     }
   }
 };
