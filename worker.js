@@ -4,8 +4,15 @@ export default {
     const incoming = new URL(request.url);
     const path = incoming.pathname;
 
-    // Health check
-    if (path === "/" || path === "/check" || path === "/health") {
+    const upgrade = request.headers.get("Upgrade");
+    const isWebSocket = upgrade?.toLowerCase() === "websocket";
+
+    // Health check biasa
+    if (
+      path === "/check" ||
+      path === "/health" ||
+      (path === "/" && !isWebSocket)
+    ) {
       return new Response("OK", {
         status: 200,
         headers: {
@@ -14,9 +21,15 @@ export default {
       });
     }
 
+    // Path SSH root otomatis diarahkan ke Enhanced V10
+    const originPath = path === "/" ? "/ssh-v10" : path;
+
     // Allowed WebSocket paths
     const allowedPaths = [
-      // SSH WebSocket
+      // SSH Enhanced V10
+      "/ssh-v10",
+
+      // SSH WebSocket lama
       "/gows",
       "/sshws",
       "/ssh",
@@ -55,16 +68,13 @@ export default {
       "/trojanws"
     ];
 
-    if (!allowedPaths.includes(path)) {
+    if (!allowedPaths.includes(originPath)) {
       return new Response("Invalid WebSocket Path: " + path, {
         status: 404
       });
     }
 
-    // Validate WebSocket
-    const upgrade = request.headers.get("Upgrade");
-
-    if (upgrade?.toLowerCase() !== "websocket") {
+    if (!isWebSocket) {
       return new Response("WebSocket Required", {
         status: 426
       });
@@ -72,7 +82,7 @@ export default {
 
     try {
       const target = new URL(
-        incoming.pathname + incoming.search,
+        originPath + incoming.search,
         "https://vpn.bizku.my.id"
       );
 
@@ -87,7 +97,8 @@ export default {
       });
 
       console.log(
-        "Path:", path,
+        "Incoming Path:", path,
+        "Origin Path:", originPath,
         "Status:", upstream.status
       );
 
@@ -102,7 +113,7 @@ export default {
 
       return new Response(
         "Origin WebSocket rejected\n" +
-        "Path: " + path +
+        "Path: " + originPath +
         "\nStatus: " + upstream.status +
         "\nResponse: " + body,
         {
