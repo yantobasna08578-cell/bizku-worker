@@ -24,18 +24,18 @@ export default {
       });
     }
 
-    try {
-      const target = new URL(
-        incoming.pathname + incoming.search,
-        "https://vpn.bizku.my.id"
-      );
+    const target = new URL(
+      incoming.pathname + incoming.search,
+      "https://vpn.bizku.my.id"
+    );
 
+    try {
       const headers = new Headers(request.headers);
 
-      headers.set("Host", "vpn.bizku.my.id");
       headers.set("Upgrade", "websocket");
+      headers.set("Connection", "Upgrade");
 
-      const upstream = await fetch(target.toString(), {
+      const upstream = await fetch(target, {
         method: "GET",
         headers,
         redirect: "manual"
@@ -46,26 +46,16 @@ export default {
         "Status:", upstream.status
       );
 
-      if (upstream.webSocket) {
+      if (upstream.status === 101 && upstream.webSocket) {
         return new Response(null, {
           status: 101,
           webSocket: upstream.webSocket
         });
       }
 
-      const body = await upstream.text();
-
       return new Response(
-        "Origin WebSocket rejected\n" +
-        "Path: " + incoming.pathname +
-        "\nStatus: " + upstream.status +
-        "\nResponse: " + body,
-        {
-          status: 502,
-          headers: {
-            "Content-Type": "text/plain"
-          }
-        }
+        "Origin rejected WebSocket: " + upstream.status,
+        { status: 502 }
       );
 
     } catch (error) {
@@ -73,9 +63,7 @@ export default {
 
       return new Response(
         "Worker error: " + String(error),
-        {
-          status: 502
-        }
+        { status: 502 }
       );
     }
   }
