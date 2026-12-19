@@ -1,10 +1,9 @@
-
 export default {
   async fetch(request) {
     const incoming = new URL(request.url);
     const path = incoming.pathname;
 
-    // Health check untuk status checker
+    // Health check
     if (path === "/" || path === "/check") {
       return new Response("OK", {
         status: 200,
@@ -14,12 +13,12 @@ export default {
       });
     }
 
-    // Path layanan WebSocket
+    // Path layanan WebSocket terbaru
     const allowedPaths = [
       "/sshws",
-      "/vless",
-      "/vmess",
-      "/trojan"
+      "/vless-ws",
+      "/vmess-ws",
+      "/trojan-ws"
     ];
 
     if (!allowedPaths.includes(path)) {
