@@ -2,89 +2,80 @@
 export default {
   async fetch(request) {
     const incoming = new URL(request.url);
-    const originalPath = incoming.pathname;
+    const path = incoming.pathname;
+
     const upgrade = request.headers.get("Upgrade") || "";
+    const connection = request.headers.get("Connection") || "";
     const isWebSocket = upgrade.toLowerCase() === "websocket";
 
-    // PATH ROUTING
-    // Root otomatis diarahkan ke Enhanced V10
-    const pathMap = {
-      "/": "/ssh-v10",
-      "/ssh-v10": "/ssh-v10",
-
-      // SSH WebSocket
-      "/gows": "/gows",
-      "/sshws": "/sshws",
-      "/ssh": "/ssh",
-      "/ws": "/ws",
-      "/websocket": "/websocket",
-      "/ssh-websocket": "/ssh-websocket",
-      "/ws-ssh": "/ws-ssh",
-      "/ssh-ws": "/ssh-ws",
-      "/slowdns": "/slowdns",
-
-      // Enhanced
-      "/enhanced": "/enhanced",
-      "/enhanced-ws": "/enhanced-ws",
-      "/httpupgrade": "/httpupgrade",
-      "/http-upgrade": "/http-upgrade",
-      "/upgrade": "/upgrade",
-      "/custom": "/custom",
-      "/custom-ws": "/custom-ws",
-
-      // VLESS
-      "/vless": "/vless",
-      "/vless-ws": "/vless-ws",
-      "/vless/": "/vless/",
-      "/vlessws": "/vlessws",
-
-      // VMess
-      "/vmess": "/vmess",
-      "/vmess-ws": "/vmess-ws",
-      "/vmess/": "/vmess/",
-      "/vmessws": "/vmessws",
-
-      // Trojan
-      "/trojan": "/trojan",
-      "/trojan-ws": "/trojan-ws",
-      "/trojan/": "/trojan/",
-      "/trojanws": "/trojanws"
-    };
-
-    console.log("INCOMING", {
+    console.log("INCOMING REQUEST", {
       host: incoming.hostname,
-      path: originalPath,
+      path,
       method: request.method,
       upgrade,
-      connection: request.headers.get("Connection"),
+      connection,
       userAgent: request.headers.get("User-Agent")
     });
 
-    // Health check
-    if (originalPath === "/check" ||
-        originalPath === "/health") {
+    // Health check khusus
+    if (path === "/check" || path === "/health") {
       return new Response("WORKER ONLINE", {
-        status: 200
+        status: 200,
+        headers: {
+          "Content-Type": "text/plain"
+        }
       });
     }
 
-    // Tentukan path tujuan
-    const originPath = pathMap[originalPath];
+    // Root diarahkan otomatis ke Enhanced V10
+    const originPath = path === "/" ? "/ssh-v10" : path;
 
-    if (!originPath) {
-      console.log("PATH NOT ALLOWED", originalPath);
+    // Daftar path yang diizinkan
+    const allowedPaths = [
+      "/ssh-v10",
+      "/gows",
+      "/sshws",
+      "/ssh",
+      "/ws",
+      "/websocket",
+      "/ssh-websocket",
+      "/ws-ssh",
+      "/slowdns",
+      "/ssh-ws",
+      "/enhanced",
+      "/enhanced-ws",
+      "/httpupgrade",
+      "/http-upgrade",
+      "/upgrade",
+      "/custom",
+      "/custom-ws",
+      "/vless",
+      "/vless-ws",
+      "/vless/",
+      "/vlessws",
+      "/vmess",
+      "/vmess-ws",
+      "/vmess/",
+      "/vmessws",
+      "/trojan",
+      "/trojan-ws",
+      "/trojan/",
+      "/trojanws"
+    ];
 
-      return new Response(
-        "Invalid Path: " + originalPath,
-        { status: 404 }
-      );
+    if (!allowedPaths.includes(originPath)) {
+      console.log("INVALID PATH", originPath);
+
+      return new Response("Invalid WebSocket Path", {
+        status: 404
+      });
     }
 
-    // WebSocket wajib
+    // Jangan meneruskan request non-WebSocket
     if (!isWebSocket) {
       console.log("WEBSOCKET HEADER MISSING", {
         host: incoming.hostname,
-        path: originalPath
+        path
       });
 
       return new Response("WebSocket Required", {
@@ -103,7 +94,6 @@ export default {
     }
 
     try {
-      // VPS origin
       const target = new URL(
         originPath + incoming.search,
         "https://vpn.bizku.my.id"
@@ -115,15 +105,15 @@ export default {
       headers.set("Upgrade", "websocket");
       headers.set("Connection", "Upgrade");
 
-      // Pertahankan Origin asli jika tersedia
+      // Pertahankan Origin dari request asli jika tersedia.
+      // Jika tidak ada, gunakan Origin VPS.
       if (!headers.has("Origin")) {
-        headers.set("Origin", "https://bizku.my.id");
+        headers.set("Origin", "https://vpn.bizku.my.id");
       }
 
-      console.log("FORWARD", {
-        incomingPath: originalPath,
-        originPath,
-        target: target.toString()
+      console.log("FORWARDING TO ORIGIN", {
+        target: target.toString(),
+        host: "vpn.bizku.my.id"
       });
 
       const upstream = await fetch(target.toString(), {
@@ -132,14 +122,13 @@ export default {
         redirect: "manual"
       });
 
-      console.log("UPSTREAM", {
+      console.log("ORIGIN RESPONSE", {
         status: upstream.status,
-        websocket: !!upstream.webSocket,
-        path: originPath
+        websocket: !!upstream.webSocket
       });
 
       if (upstream.status === 101 && upstream.webSocket) {
-        console.log("WEBSOCKET SUCCESS", originPath);
+        console.log("WEBSOCKET SUCCESS");
 
         return new Response(null, {
           status: 101,
@@ -149,15 +138,14 @@ export default {
 
       const body = await upstream.text();
 
-      console.log("UPSTREAM REJECTED", {
+      console.log("ORIGIN REJECTED", {
         status: upstream.status,
-        body: body.slice(0, 500)
+        response: body.slice(0, 500)
       });
 
       return new Response(
         "Origin WebSocket rejected\n" +
-        "Incoming Path: " + originalPath +
-        "\nOrigin Path: " + originPath +
+        "Path: " + originPath +
         "\nStatus: " + upstream.status +
         "\nResponse: " + body.slice(0, 500),
         {
@@ -172,8 +160,13 @@ export default {
       console.log("WORKER ERROR", String(error));
 
       return new Response(
-        "Worker Error: " + String(error),
-        { status: 502 }
+        "Worker error: " + String(error),
+        {
+          status: 502,
+          headers: {
+            "Content-Type": "text/plain"
+          }
+        }
       );
     }
   }
