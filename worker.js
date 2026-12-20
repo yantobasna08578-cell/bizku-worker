@@ -7,7 +7,7 @@ export default {
     const upgrade = request.headers.get("Upgrade");
     const isWebSocket = upgrade?.toLowerCase() === "websocket";
 
-    // Health check biasa
+    // Health check
     if (
       path === "/check" ||
       path === "/health" ||
@@ -21,15 +21,14 @@ export default {
       });
     }
 
-    // Path SSH root otomatis diarahkan ke Enhanced V10
+    // Root otomatis diarahkan ke Enhanced V10
     const originPath = path === "/" ? "/ssh-v10" : path;
 
     // Allowed WebSocket paths
     const allowedPaths = [
-      // SSH Enhanced V10
       "/ssh-v10",
 
-      // SSH WebSocket lama
+      // SSH WebSocket
       "/gows",
       "/sshws",
       "/ssh",
@@ -81,13 +80,17 @@ export default {
     }
 
     try {
+      // Origin server tetap VPS utama
       const target = new URL(
         originPath + incoming.search,
         "https://vpn.bizku.my.id"
       );
 
       const headers = new Headers(request.headers);
+
+      // Host dan Origin header
       headers.set("Host", "vpn.bizku.my.id");
+      headers.set("Origin", "https://bizku.my.id");
       headers.set("Upgrade", "websocket");
 
       const upstream = await fetch(target.toString(), {
@@ -97,8 +100,10 @@ export default {
       });
 
       console.log(
+        "Incoming Host:", incoming.hostname,
         "Incoming Path:", path,
         "Origin Path:", originPath,
+        "Origin Header:", "https://bizku.my.id",
         "Status:", upstream.status
       );
 
