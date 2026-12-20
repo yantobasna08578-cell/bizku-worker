@@ -3,66 +3,16 @@ export default {
   async fetch(request) {
     const incoming = new URL(request.url);
     const originalPath = incoming.pathname;
-
-    // ==================================
-    // 1. ALLOWED HOSTNAMES
-    // ==================================
-
-    const allowedHosts = [
-      "vpn.bizku.my.id",
-      "ava.game.naver.com.bizku.my.id",
-      "investors.spotify.com.bizku.my.id",
-      "api.quipper.com.bizku.my.id",
-      "support.zoom.us.bizku.my.id"
-    ];
-
-    if (!allowedHosts.includes(incoming.hostname.toLowerCase())) {
-      return new Response("Host Not Allowed", {
-        status: 403
-      });
-    }
-
-    // ==================================
-    // 2. WEBSOCKET DETECTION
-    // ==================================
-
     const upgrade = request.headers.get("Upgrade") || "";
     const isWebSocket = upgrade.toLowerCase() === "websocket";
 
-    console.log("INCOMING REQUEST", {
-      host: incoming.hostname,
-      path: originalPath,
-      method: request.method,
-      upgrade,
-      connection: request.headers.get("Connection"),
-      userAgent: request.headers.get("User-Agent")
-    });
-
-    // ==================================
-    // 3. HEALTH CHECK
-    // ==================================
-
-    if (
-      originalPath === "/check" ||
-      originalPath === "/health"
-    ) {
-      return new Response("WORKER ONLINE", {
-        status: 200,
-        headers: {
-          "Content-Type": "text/plain"
-        }
-      });
-    }
-
-    // ==================================
-    // 4. PATH ROUTING
-    // ==================================
-
+    // PATH ROUTING
+    // Root otomatis diarahkan ke Enhanced V10
     const pathMap = {
       "/": "/ssh-v10",
       "/ssh-v10": "/ssh-v10",
 
-      // SSH
+      // SSH WebSocket
       "/gows": "/gows",
       "/sshws": "/sshws",
       "/ssh": "/ssh",
@@ -101,20 +51,36 @@ export default {
       "/trojanws": "/trojanws"
     };
 
-    const originPath = pathMap[originalPath];
+    console.log("INCOMING", {
+      host: incoming.hostname,
+      path: originalPath,
+      method: request.method,
+      upgrade,
+      connection: request.headers.get("Connection"),
+      userAgent: request.headers.get("User-Agent")
+    });
 
-    if (!originPath) {
-      console.log("INVALID PATH", originalPath);
-
-      return new Response("Invalid WebSocket Path", {
-        status: 404
+    // Health check
+    if (originalPath === "/check" ||
+        originalPath === "/health") {
+      return new Response("WORKER ONLINE", {
+        status: 200
       });
     }
 
-    // ==================================
-    // 5. WEBSOCKET VALIDATION
-    // ==================================
+    // Tentukan path tujuan
+    const originPath = pathMap[originalPath];
 
+    if (!originPath) {
+      console.log("PATH NOT ALLOWED", originalPath);
+
+      return new Response(
+        "Invalid Path: " + originalPath,
+        { status: 404 }
+      );
+    }
+
+    // WebSocket wajib
     if (!isWebSocket) {
       console.log("WEBSOCKET HEADER MISSING", {
         host: incoming.hostname,
@@ -136,11 +102,8 @@ export default {
       });
     }
 
-    // ==================================
-    // 6. FORWARD TO VPS
-    // ==================================
-
     try {
+      // VPS origin
       const target = new URL(
         originPath + incoming.search,
         "https://vpn.bizku.my.id"
@@ -152,12 +115,12 @@ export default {
       headers.set("Upgrade", "websocket");
       headers.set("Connection", "Upgrade");
 
+      // Pertahankan Origin asli jika tersedia
       if (!headers.has("Origin")) {
         headers.set("Origin", "https://bizku.my.id");
       }
 
-      console.log("FORWARD TO VPS", {
-        incomingHost: incoming.hostname,
+      console.log("FORWARD", {
         incomingPath: originalPath,
         originPath,
         target: target.toString()
@@ -169,16 +132,14 @@ export default {
         redirect: "manual"
       });
 
-      console.log("UPSTREAM RESPONSE", {
+      console.log("UPSTREAM", {
         status: upstream.status,
-        websocket: !!upstream.webSocket
+        websocket: !!upstream.webSocket,
+        path: originPath
       });
 
       if (upstream.status === 101 && upstream.webSocket) {
-        console.log("WEBSOCKET SUCCESS", {
-          host: incoming.hostname,
-          path: originPath
-        });
+        console.log("WEBSOCKET SUCCESS", originPath);
 
         return new Response(null, {
           status: 101,
@@ -190,13 +151,13 @@ export default {
 
       console.log("UPSTREAM REJECTED", {
         status: upstream.status,
-        response: body.slice(0, 500)
+        body: body.slice(0, 500)
       });
 
       return new Response(
-        "Origin WebSocket Rejected\n" +
-        "Host: " + incoming.hostname +
-        "\nPath: " + originPath +
+        "Origin WebSocket rejected\n" +
+        "Incoming Path: " + originalPath +
+        "\nOrigin Path: " + originPath +
         "\nStatus: " + upstream.status +
         "\nResponse: " + body.slice(0, 500),
         {
@@ -212,12 +173,7 @@ export default {
 
       return new Response(
         "Worker Error: " + String(error),
-        {
-          status: 502,
-          headers: {
-            "Content-Type": "text/plain"
-          }
-        }
+        { status: 502 }
       );
     }
   }
