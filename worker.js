@@ -3,47 +3,107 @@ export default {
     const incoming = new URL(request.url);
     const path = incoming.pathname;
 
-    // Health check untuk status checker
-    if (path === "/" || path === "/check") {
-      return new Response("OK", {
-        status: 200,
-        headers: {
-          "Content-Type": "text/plain"
-        }
-      });
-    }
-
-    // Path layanan WebSocket
-    const allowedPaths = [
-      "/sshws",
-      "/vless",
-      "/vmess",
-      "/trojan"
+    // 1. DOMAIN UTAMA
+    const allowedHosts = [
+      "vpn.bizku.my.id"
     ];
 
-    if (!allowedPaths.includes(path)) {
-      return new Response("Invalid WebSocket Path", {
-        status: 404
+    if (!allowedHosts.includes(incoming.hostname.toLowerCase())) {
+      return new Response("Host Not Allowed", { status: 403 });
+    }
+
+    // 2. BACA HEADER REQUEST
+    const upgrade = request.headers.get("Upgrade") || "";
+    const connection = request.headers.get("Connection") || "";
+    const isWebSocket = upgrade.toLowerCase() === "websocket";
+
+    console.log("INCOMING REQUEST", {
+      host: incoming.hostname,
+      path,
+      method: request.method,
+      upgrade,
+      connection,
+      userAgent: request.headers.get("User-Agent"),
+      origin: request.headers.get("Origin")
+    });
+
+    // 3. HEALTH CHECK
+    if (path === "/check" || path === "/health") {
+      return new Response("OK", { status: 200 });
+    }
+
+    // 4. ROOT TANPA WEBSOCKET
+    if (path === "/" && !isWebSocket) {
+      return new Response("OK", {
+        status: 200,
+        headers: { "Content-Type": "text/plain" }
       });
     }
 
-    const upgrade = request.headers.get("Upgrade");
+    // 5. PATH MAP
+    const pathMap = {
+      "/": "/ssh-v10",
+      "/ssh-v10": "/ssh-v10",
+      "/gows": "/gows",
+      "/sshws": "/sshws",
+      "/ssh": "/ssh",
+      "/ws": "/ws",
+      "/websocket": "/websocket",
+      "/ssh-websocket": "/ssh-websocket",
+      "/ws-ssh": "/ws-ssh",
+      "/ssh-ws": "/ssh-ws",
+      "/slowdns": "/slowdns",
+      "/enhanced": "/enhanced",
+      "/enhanced-ws": "/enhanced-ws",
+      "/httpupgrade": "/httpupgrade",
+      "/http-upgrade": "/http-upgrade",
+      "/upgrade": "/upgrade",
+      "/custom": "/custom",
+      "/custom-ws": "/custom-ws",
+      "/vless": "/vless",
+      "/vless-ws": "/vless-ws",
+      "/vless/": "/vless/",
+      "/vlessws": "/vlessws",
+      "/vmess": "/vmess",
+      "/vmess-ws": "/vmess-ws",
+      "/vmess/": "/vmess/",
+      "/vmessws": "/vmessws",
+      "/trojan": "/trojan",
+      "/trojan-ws": "/trojan-ws",
+      "/trojan/": "/trojan/",
+      "/trojanws": "/trojanws"
+    };
 
-    if (upgrade?.toLowerCase() !== "websocket") {
-      return new Response("WebSocket Required", {
-        status: 426
-      });
+    const originPath = pathMap[path];
+
+    if (!originPath) {
+      return new Response("Invalid Path: " + path, { status: 404 });
     }
 
+    // 6. WEBSOCKET VALIDATION
+    if (!isWebSocket) {
+      return new Response("WebSocket Required", { status: 426 });
+    }
+
+    if (request.method !== "GET") {
+      return new Response("GET Required", { status: 405 });
+    }
+
+    // 7. FORWARD TO VPS
     try {
       const target = new URL(
-        incoming.pathname + incoming.search,
+        originPath + incoming.search,
         "https://vpn.bizku.my.id"
       );
 
       const headers = new Headers(request.headers);
       headers.set("Host", "vpn.bizku.my.id");
       headers.set("Upgrade", "websocket");
+      headers.set("Connection", "Upgrade");
+
+      if (!headers.has("Origin")) {
+        headers.set("Origin", "https://bizku.my.id");
+      }
 
       const upstream = await fetch(target.toString(), {
         method: "GET",
@@ -51,9 +111,7 @@ export default {
         redirect: "manual"
       });
 
-      console.log("Path:", path, "Status:", upstream.status);
-
-      if (upstream.webSocket) {
+      if (upstream.status === 101 && upstream.webSocket) {
         return new Response(null, {
           status: 101,
           webSocket: upstream.webSocket
@@ -63,22 +121,17 @@ export default {
       const body = await upstream.text();
 
       return new Response(
-        "Origin WebSocket rejected\n" +
-        "Path: " + path +
+        "Origin Rejected\nPath: " + originPath +
         "\nStatus: " + upstream.status +
-        "\nResponse: " + body,
+        "\nResponse: " + body.slice(0, 500),
         {
           status: 502,
-          headers: {
-            "Content-Type": "text/plain"
-          }
+          headers: { "Content-Type": "text/plain" }
         }
       );
 
     } catch (error) {
-      console.log("Worker error:", error);
-
-      return new Response("Worker error: " + String(error), {
+      return new Response("Worker Error: " + String(error), {
         status: 502
       });
     }
