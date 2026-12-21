@@ -3,12 +3,17 @@ export default {
     const incoming = new URL(request.url);
     const path = incoming.pathname;
 
-    // 1. DOMAIN UTAMA
+    // 1. HOSTNAME YANG DIIZINKAN
     const allowedHosts = [
-      "vpn.bizku.my.id"
+      "vpn.bizku.my.id",
+      "ava.game.naver.com.bizku.my.id",
+      "investors.spotify.com.bizku.my.id",
+      "api.quipper.com.bizku.my.id",
+      "support.zoom.us.bizku.my.id"
     ];
 
     if (!allowedHosts.includes(incoming.hostname.toLowerCase())) {
+      console.log("HOST REJECTED:", incoming.hostname);
       return new Response("Host Not Allowed", { status: 403 });
     }
 
@@ -34,6 +39,12 @@ export default {
 
     // 4. ROOT TANPA WEBSOCKET
     if (path === "/" && !isWebSocket) {
+      console.log("ROOT WITHOUT WEBSOCKET", {
+        host: incoming.hostname,
+        connection,
+        upgrade
+      });
+
       return new Response("OK", {
         status: 200,
         headers: { "Content-Type": "text/plain" }
@@ -77,16 +88,22 @@ export default {
     const originPath = pathMap[path];
 
     if (!originPath) {
-      return new Response("Invalid Path: " + path, { status: 404 });
+      return new Response("Invalid Path: " + path, {
+        status: 404
+      });
     }
 
     // 6. WEBSOCKET VALIDATION
     if (!isWebSocket) {
-      return new Response("WebSocket Required", { status: 426 });
+      return new Response("WebSocket Required", {
+        status: 426
+      });
     }
 
     if (request.method !== "GET") {
-      return new Response("GET Required", { status: 405 });
+      return new Response("GET Required", {
+        status: 405
+      });
     }
 
     // 7. FORWARD TO VPS
@@ -97,6 +114,7 @@ export default {
       );
 
       const headers = new Headers(request.headers);
+
       headers.set("Host", "vpn.bizku.my.id");
       headers.set("Upgrade", "websocket");
       headers.set("Connection", "Upgrade");
@@ -121,19 +139,25 @@ export default {
       const body = await upstream.text();
 
       return new Response(
-        "Origin Rejected\nPath: " + originPath +
+        "Origin Rejected\n" +
+        "Path: " + originPath +
         "\nStatus: " + upstream.status +
         "\nResponse: " + body.slice(0, 500),
         {
           status: 502,
-          headers: { "Content-Type": "text/plain" }
+          headers: {
+            "Content-Type": "text/plain"
+          }
         }
       );
 
     } catch (error) {
-      return new Response("Worker Error: " + String(error), {
-        status: 502
-      });
+      console.log("WORKER ERROR:", String(error));
+
+      return new Response(
+        "Worker Error: " + String(error),
+        { status: 502 }
+      );
     }
   }
 };
