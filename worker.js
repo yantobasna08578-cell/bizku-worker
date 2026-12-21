@@ -3,7 +3,7 @@ export default {
     const incoming = new URL(request.url);
     const path = incoming.pathname;
 
-    // 1. HOSTNAME YANG DIIZINKAN
+    // 1. SEMUA HOSTNAME UTAMA
     const allowedHosts = [
       "vpn.bizku.my.id",
       "ava.game.naver.com.bizku.my.id",
@@ -12,18 +12,20 @@ export default {
       "support.zoom.us.bizku.my.id"
     ];
 
-    if (!allowedHosts.includes(incoming.hostname.toLowerCase())) {
-      console.log("HOST REJECTED:", incoming.hostname);
-      return new Response("Host Not Allowed", { status: 403 });
+    const hostname = incoming.hostname.toLowerCase();
+
+    // HOST DI LUAR DAFTAR
+    if (!allowedHosts.includes(hostname)) {
+      return new Response("OK", { status: 200 });
     }
 
-    // 2. BACA HEADER REQUEST
+    // 2. HEADER REQUEST
     const upgrade = request.headers.get("Upgrade") || "";
     const connection = request.headers.get("Connection") || "";
     const isWebSocket = upgrade.toLowerCase() === "websocket";
 
     console.log("INCOMING REQUEST", {
-      host: incoming.hostname,
+      host: hostname,
       path,
       method: request.method,
       upgrade,
@@ -32,23 +34,19 @@ export default {
       origin: request.headers.get("Origin")
     });
 
-    // 3. HEALTH CHECK
-    if (path === "/check" || path === "/health") {
-      return new Response("OK", { status: 200 });
-    }
-
-    // 4. ROOT TANPA WEBSOCKET
-    if (path === "/" && !isWebSocket) {
-      console.log("ROOT WITHOUT WEBSOCKET", {
-        host: incoming.hostname,
-        connection,
-        upgrade
-      });
-
+    // 3. SEMUA REQUEST HTTP BIASA = 200 OK
+    if (!isWebSocket) {
       return new Response("OK", {
         status: 200,
-        headers: { "Content-Type": "text/plain" }
+        headers: {
+          "Content-Type": "text/plain"
+        }
       });
+    }
+
+    // 4. VALIDASI METHOD WEBSOCKET
+    if (request.method !== "GET") {
+      return new Response("GET Required", { status: 405 });
     }
 
     // 5. PATH MAP
@@ -93,20 +91,7 @@ export default {
       });
     }
 
-    // 6. WEBSOCKET VALIDATION
-    if (!isWebSocket) {
-      return new Response("WebSocket Required", {
-        status: 426
-      });
-    }
-
-    if (request.method !== "GET") {
-      return new Response("GET Required", {
-        status: 405
-      });
-    }
-
-    // 7. FORWARD TO VPS
+    // 6. FORWARD WEBSOCKET KE VPS
     try {
       const target = new URL(
         originPath + incoming.search,
