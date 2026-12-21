@@ -3,93 +3,47 @@ export default {
     const incoming = new URL(request.url);
     const path = incoming.pathname;
 
-    // DOMAIN UTAMA
-    const allowedHosts = [
-      "vpn.bizku.my.id"
+    // Health check untuk status checker
+    if (path === "/" || path === "/check") {
+      return new Response("OK", {
+        status: 200,
+        headers: {
+          "Content-Type": "text/plain"
+        }
+      });
+    }
+
+    // Path layanan WebSocket
+    const allowedPaths = [
+      "/sshws",
+      "/vless",
+      "/vmess",
+      "/trojan"
     ];
 
-    if (!allowedHosts.includes(incoming.hostname.toLowerCase())) {
-      return new Response("OK", { status: 200 });
+    if (!allowedPaths.includes(path)) {
+      return new Response("Invalid WebSocket Path", {
+        status: 404
+      });
     }
 
-    // HEADER REQUEST
-    const upgrade = request.headers.get("Upgrade") || "";
-    const isWebSocket = upgrade.toLowerCase() === "websocket";
+    const upgrade = request.headers.get("Upgrade");
 
-    // HEALTH CHECK
-    if (path === "/check" || path === "/health") {
-      return new Response("OK", { status: 200 });
+    if (upgrade?.toLowerCase() !== "websocket") {
+      return new Response("WebSocket Required", {
+        status: 426
+      });
     }
 
-    // ROOT TANPA WEBSOCKET
-    if (path === "/" && !isWebSocket) {
-      return new Response("OK", { status: 200 });
-    }
-
-    // DAFTAR PATH
-    const pathMap = {
-      "/": "/ssh-v10",
-      "/ssh-v10": "/ssh-v10",
-      "/gows": "/gows",
-      "/sshws": "/sshws",
-      "/ssh": "/ssh",
-      "/ws": "/ws",
-      "/websocket": "/websocket",
-      "/ssh-websocket": "/ssh-websocket",
-      "/ws-ssh": "/ws-ssh",
-      "/ssh-ws": "/ssh-ws",
-      "/slowdns": "/slowdns",
-      "/enhanced": "/enhanced",
-      "/enhanced-ws": "/enhanced-ws",
-      "/httpupgrade": "/httpupgrade",
-      "/http-upgrade": "/http-upgrade",
-      "/upgrade": "/upgrade",
-      "/custom": "/custom",
-      "/custom-ws": "/custom-ws",
-      "/vless": "/vless",
-      "/vless-ws": "/vless-ws",
-      "/vless/": "/vless/",
-      "/vlessws": "/vlessws",
-      "/vmess": "/vmess",
-      "/vmess-ws": "/vmess-ws",
-      "/vmess/": "/vmess/",
-      "/vmessws": "/vmessws",
-      "/trojan": "/trojan",
-      "/trojan-ws": "/trojan-ws",
-      "/trojan/": "/trojan/",
-      "/trojanws": "/trojanws"
-    };
-
-    const originPath = pathMap[path];
-
-    if (!originPath) {
-      return new Response("OK", { status: 200 });
-    }
-
-    // REQUEST NON-WEBSOCKET
-    if (!isWebSocket) {
-      return new Response("OK", { status: 200 });
-    }
-
-    if (request.method !== "GET") {
-      return new Response("OK", { status: 200 });
-    }
-
-    // FORWARD KE VPS
     try {
       const target = new URL(
-        originPath + incoming.search,
+        incoming.pathname + incoming.search,
         "https://vpn.bizku.my.id"
       );
 
       const headers = new Headers(request.headers);
       headers.set("Host", "vpn.bizku.my.id");
       headers.set("Upgrade", "websocket");
-      headers.set("Connection", "Upgrade");
-
-      if (!headers.has("Origin")) {
-        headers.set("Origin", "https://vpn.bizku.my.id");
-      }
 
       const upstream = await fetch(target.toString(), {
         method: "GET",
@@ -97,18 +51,36 @@ export default {
         redirect: "manual"
       });
 
-      if (upstream.status === 101 && upstream.webSocket) {
+      console.log("Path:", path, "Status:", upstream.status);
+
+      if (upstream.webSocket) {
         return new Response(null, {
           status: 101,
           webSocket: upstream.webSocket
         });
       }
 
-      return new Response("OK", { status: 200 });
+      const body = await upstream.text();
+
+      return new Response(
+        "Origin WebSocket rejected\n" +
+        "Path: " + path +
+        "\nStatus: " + upstream.status +
+        "\nResponse: " + body,
+        {
+          status: 502,
+          headers: {
+            "Content-Type": "text/plain"
+          }
+        }
+      );
 
     } catch (error) {
-      console.log("WORKER ERROR:", String(error));
-      return new Response("OK", { status: 200 });
+      console.log("Worker error:", error);
+
+      return new Response("Worker error: " + String(error), {
+        status: 502
+      });
     }
   }
 };
