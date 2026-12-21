@@ -9,7 +9,7 @@ export default {
     ];
 
     if (!allowedHosts.includes(incoming.hostname.toLowerCase())) {
-      return new Response("Host Not Allowed", { status: 403 });
+      return new Response("OK", { status: 200 });
     }
 
     // HEADER REQUEST
@@ -63,16 +63,16 @@ export default {
     const originPath = pathMap[path];
 
     if (!originPath) {
-      return new Response("Invalid Path: " + path, { status: 404 });
+      return new Response("OK", { status: 200 });
     }
 
-    // VALIDASI WEBSOCKET
+    // REQUEST NON-WEBSOCKET
     if (!isWebSocket) {
-      return new Response("WebSocket Required", { status: 426 });
+      return new Response("OK", { status: 200 });
     }
 
     if (request.method !== "GET") {
-      return new Response("GET Required", { status: 405 });
+      return new Response("OK", { status: 200 });
     }
 
     // FORWARD KE VPS
@@ -104,23 +104,11 @@ export default {
         });
       }
 
-      const body = await upstream.text();
-
-      return new Response(
-        "Origin Rejected\n" +
-        "Path: " + originPath +
-        "\nStatus: " + upstream.status +
-        "\nResponse: " + body.slice(0, 500),
-        {
-          status: 502,
-          headers: { "Content-Type": "text/plain" }
-        }
-      );
+      return new Response("OK", { status: 200 });
 
     } catch (error) {
-      return new Response("Worker Error: " + String(error), {
-        status: 502
-      });
+      console.log("WORKER ERROR:", String(error));
+      return new Response("OK", { status: 200 });
     }
   }
 };
