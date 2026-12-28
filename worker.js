@@ -1,148 +1,149 @@
-
 export default {
-  async fetch(request) {
-    const incoming = new URL(request.url);
-    const path = incoming.pathname;
-    const hostname = incoming.hostname.toLowerCase();
+async fetch(request) {
+const incoming = new URL(request.url);
+const path = incoming.pathname;
 
-    // 1. ALLOWED CUSTOM HOSTNAMES
-    const allowedHosts = [
-      "vpn.bizku.my.id",
-      "ava.game.naver.com.vpn.bizku.my.id",
-      "investors.spotify.com.vpn.bizku.my.id",
-      "api.quipper.com.vpn.bizku.my.id",
-      "support.zoom.us.vpn.bizku.my.id"
-    ];
+// 1. SEMUA HOSTNAME UTAMA  
+const allowedHosts = [  
+  "vpn.bizku.my.id",  
+  "ava.game.naver.com.bizku.my.id",  
+  "investors.spotify.com.bizku.my.id",  
+  "api.quipper.com.bizku.my.id",  
+  "support.zoom.us.bizku.my.id"  
+];  
 
-    // HOST DI LUAR DAFTAR
-    if (!allowedHosts.includes(hostname)) {
-      return new Response("OK", { status: 200 });
-    }
+const hostname = incoming.hostname.toLowerCase();  
 
-    // 2. HEADER REQUEST
-    const upgrade = request.headers.get("Upgrade") || "";
-    const connection = request.headers.get("Connection") || "";
-    const isWebSocket = upgrade.toLowerCase() === "websocket";
+// HOST DI LUAR DAFTAR  
+if (!allowedHosts.includes(hostname)) {  
+  return new Response("OK", { status: 200 });  
+}  
 
-    console.log("INCOMING REQUEST", {
-      host: hostname,
-      path,
-      method: request.method,
-      upgrade,
-      connection,
-      userAgent: request.headers.get("User-Agent"),
-      origin: request.headers.get("Origin")
-    });
+// 2. HEADER REQUEST  
+const upgrade = request.headers.get("Upgrade") || "";  
+const connection = request.headers.get("Connection") || "";  
+const isWebSocket = upgrade.toLowerCase() === "websocket";  
 
-    // 3. HTTP BIASA
-    if (!isWebSocket) {
-      return new Response("OK", {
-        status: 200,
-        headers: {
-          "Content-Type": "text/plain"
-        }
-      });
-    }
+console.log("INCOMING REQUEST", {  
+  host: hostname,  
+  path,  
+  method: request.method,  
+  upgrade,  
+  connection,  
+  userAgent: request.headers.get("User-Agent"),  
+  origin: request.headers.get("Origin")  
+});  
 
-    // 4. VALIDASI METHOD
-    if (request.method !== "GET") {
-      return new Response("GET Required", { status: 405 });
-    }
+// 3. SEMUA REQUEST HTTP BIASA = 200 OK  
+if (!isWebSocket) {  
+  return new Response("OK", {  
+    status: 200,  
+    headers: {  
+      "Content-Type": "text/plain"  
+    }  
+  });  
+}  
 
-    // 5. PATH MAP
-    const pathMap = {
-      "/": "/ssh-v10",
-      "/ssh-v10": "/ssh-v10",
-      "/gows": "/gows",
-      "/sshws": "/sshws",
-      "/ssh": "/ssh",
-      "/ws": "/ws",
-      "/websocket": "/websocket",
-      "/ssh-websocket": "/ssh-websocket",
-      "/ws-ssh": "/ws-ssh",
-      "/ssh-ws": "/ssh-ws",
-      "/slowdns": "/slowdns",
-      "/enhanced": "/enhanced",
-      "/enhanced-ws": "/enhanced-ws",
-      "/httpupgrade": "/httpupgrade",
-      "/http-upgrade": "/http-upgrade",
-      "/upgrade": "/upgrade",
-      "/custom": "/custom",
-      "/custom-ws": "/custom-ws",
-      "/vless": "/vless",
-      "/vless-ws": "/vless-ws",
-      "/vless/": "/vless/",
-      "/vlessws": "/vlessws",
-      "/vmess": "/vmess",
-      "/vmess-ws": "/vmess-ws",
-      "/vmess/": "/vmess/",
-      "/vmessws": "/vmessws",
-      "/trojan": "/trojan",
-      "/trojan-ws": "/trojan-ws",
-      "/trojan/": "/trojan/",
-      "/trojanws": "/trojanws"
-    };
+// 4. VALIDASI METHOD WEBSOCKET  
+if (request.method !== "GET") {  
+  return new Response("GET Required", { status: 405 });  
+}  
 
-    const originPath = pathMap[path];
+// 5. PATH MAP  
+const pathMap = {  
+  "/": "/ssh-v10",  
+  "/ssh-v10": "/ssh-v10",  
+  "/gows": "/gows",  
+  "/sshws": "/sshws",  
+  "/ssh": "/ssh",  
+  "/ws": "/ws",  
+  "/websocket": "/websocket",  
+  "/ssh-websocket": "/ssh-websocket",  
+  "/ws-ssh": "/ws-ssh",  
+  "/ssh-ws": "/ssh-ws",  
+  "/slowdns": "/slowdns",  
+  "/enhanced": "/enhanced",  
+  "/enhanced-ws": "/enhanced-ws",  
+  "/httpupgrade": "/httpupgrade",  
+  "/http-upgrade": "/http-upgrade",  
+  "/upgrade": "/upgrade",  
+  "/custom": "/custom",  
+  "/custom-ws": "/custom-ws",  
+  "/vless": "/vless",  
+  "/vless-ws": "/vless-ws",  
+  "/vless/": "/vless/",  
+  "/vlessws": "/vlessws",  
+  "/vmess": "/vmess",  
+  "/vmess-ws": "/vmess-ws",  
+  "/vmess/": "/vmess/",  
+  "/vmessws": "/vmessws",  
+  "/trojan": "/trojan",  
+  "/trojan-ws": "/trojan-ws",  
+  "/trojan/": "/trojan/",  
+  "/trojanws": "/trojanws"  
+};  
 
-    if (!originPath) {
-      return new Response("Invalid Path: " + path, {
-        status: 404
-      });
-    }
+const originPath = pathMap[path];  
 
-    // 6. FORWARD WEBSOCKET KE VPS
-    try {
-      const target = new URL(
-        originPath + incoming.search,
-        "https://vpn.bizku.my.id"
-      );
+if (!originPath) {  
+  return new Response("Invalid Path: " + path, {  
+    status: 404  
+  });  
+}  
 
-      const headers = new Headers(request.headers);
+// 6. FORWARD WEBSOCKET KE VPS  
+try {  
+  const target = new URL(  
+    originPath + incoming.search,  
+    "https://vpn.bizku.my.id"  
+  );  
 
-      headers.set("Host", "vpn.bizku.my.id");
-      headers.set("Upgrade", "websocket");
-      headers.set("Connection", "Upgrade");
+  const headers = new Headers(request.headers);  
 
-      if (!headers.has("Origin")) {
-        headers.set("Origin", "https://bizku.my.id");
-      }
+  headers.set("Host", "vpn.bizku.my.id");  
+  headers.set("Upgrade", "websocket");  
+  headers.set("Connection", "Upgrade");  
 
-      const upstream = await fetch(target.toString(), {
-        method: "GET",
-        headers,
-        redirect: "manual"
-      });
+  if (!headers.has("Origin")) {  
+    headers.set("Origin", "https://bizku.my.id");  
+  }  
 
-      if (upstream.status === 101 && upstream.webSocket) {
-        return new Response(null, {
-          status: 101,
-          webSocket: upstream.webSocket
-        });
-      }
+  const upstream = await fetch(target.toString(), {  
+    method: "GET",  
+    headers,  
+    redirect: "manual"  
+  });  
 
-      const body = await upstream.text();
+  if (upstream.status === 101 && upstream.webSocket) {  
+    return new Response(null, {  
+      status: 101,  
+      webSocket: upstream.webSocket  
+    });  
+  }  
 
-      return new Response(
-        "Origin Rejected\n" +
-        "Path: " + originPath +
-        "\nStatus: " + upstream.status +
-        "\nResponse: " + body.slice(0, 500),
-        {
-          status: 502,
-          headers: {
-            "Content-Type": "text/plain"
-          }
-        }
-      );
+  const body = await upstream.text();  
 
-    } catch (error) {
-      console.log("WORKER ERROR:", String(error));
+  return new Response(  
+    "Origin Rejected\n" +  
+    "Path: " + originPath +  
+    "\nStatus: " + upstream.status +  
+    "\nResponse: " + body.slice(0, 500),  
+    {  
+      status: 502,  
+      headers: {  
+        "Content-Type": "text/plain"  
+      }  
+    }  
+  );  
 
-      return new Response(
-        "Worker Error: " + String(error),
-        { status: 502 }
-      );
-    }
-  }
+} catch (error) {  
+  console.log("WORKER ERROR:", String(error));  
+
+  return new Response(  
+    "Worker Error: " + String(error),  
+    { status: 502 }  
+  );  
+}
+
+}
 };
