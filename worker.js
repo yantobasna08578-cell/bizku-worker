@@ -1,18 +1,18 @@
+
 export default {
   async fetch(request) {
     const incoming = new URL(request.url);
     const path = incoming.pathname;
+    const hostname = incoming.hostname.toLowerCase();
 
-    // 1. SEMUA HOSTNAME UTAMA
+    // 1. ALLOWED CUSTOM HOSTNAMES
     const allowedHosts = [
       "vpn.bizku.my.id",
-      "ava.game.naver.com.bizku.my.id",
-      "investors.spotify.com.bizku.my.id",
-      "api.quipper.com.bizku.my.id",
-      "support.zoom.us.bizku.my.id"
+      "ava.game.naver.com.vpn.bizku.my.id",
+      "investors.spotify.com.vpn.bizku.my.id",
+      "api.quipper.com.vpn.bizku.my.id",
+      "support.zoom.us.vpn.bizku.my.id"
     ];
-
-    const hostname = incoming.hostname.toLowerCase();
 
     // HOST DI LUAR DAFTAR
     if (!allowedHosts.includes(hostname)) {
@@ -34,7 +34,7 @@ export default {
       origin: request.headers.get("Origin")
     });
 
-    // 3. SEMUA REQUEST HTTP BIASA = 200 OK
+    // 3. HTTP BIASA
     if (!isWebSocket) {
       return new Response("OK", {
         status: 200,
@@ -44,7 +44,7 @@ export default {
       });
     }
 
-    // 4. VALIDASI METHOD WEBSOCKET
+    // 4. VALIDASI METHOD
     if (request.method !== "GET") {
       return new Response("GET Required", { status: 405 });
     }
