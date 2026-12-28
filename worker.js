@@ -105,6 +105,22 @@ export default {
       headers.set("Host", "vpn.bizku.my.id");
       headers.set("Upgrade", "websocket");
       headers.set("Connection", "Upgrade");
+      headers.set("Sec-WebSocket-Version", "13");
+
+      // GENERATE WEBSOCKET KEY
+      const randomBytes = crypto.getRandomValues(
+        new Uint8Array(16)
+      );
+
+      const wsKey = btoa(
+        String.fromCharCode(...randomBytes)
+      );
+
+      headers.set("Sec-WebSocket-Key", wsKey);
+
+      // ADDITIONAL HEADERS
+      headers.set("Cache-Control", "no-cache");
+      headers.set("Pragma", "no-cache");
 
       if (!headers.has("Origin")) {
         headers.set("Origin", "https://bizku.my.id");
