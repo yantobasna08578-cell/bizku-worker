@@ -4,7 +4,6 @@ export default {
     const incoming = new URL(request.url);
     const hostname = incoming.hostname.toLowerCase();
 
-    // Hostname yang diizinkan
     const allowedHosts = [
       "vpn.bizku.my.id",
       "ava.game.naver.com.vpn.bizku.my.id"
@@ -25,31 +24,21 @@ export default {
       connection: request.headers.get("Connection")
     });
 
-    // HTTP biasa
     if (!isWebSocket) {
       return new Response("OK", {
         status: 200,
-        headers: {
-          "Content-Type": "text/plain"
-        }
+        headers: { "Content-Type": "text/plain" }
       });
     }
 
-    // TLS WebSocket hanya menerima GET
     if (request.method !== "GET") {
-      return new Response("GET Required", {
-        status: 405
-      });
+      return new Response("GET Required", { status: 405 });
     }
 
-    // Hanya root path
     if (incoming.pathname !== "/") {
-      return new Response("Invalid Path", {
-        status: 404
-      });
+      return new Response("Invalid Path", { status: 404 });
     }
 
-    // Validasi handshake
     if (
       !request.headers.get("Sec-WebSocket-Key") ||
       request.headers.get("Sec-WebSocket-Version") !== "13"
@@ -59,13 +48,25 @@ export default {
       });
     }
 
-    // Catatan:
-    // WebSocket tidak diteruskan melalui fetch HTTPS biasa.
-    // Implementasi tunnel upstream perlu dukungan WebSocket
-    // yang kompatibel dengan arsitektur origin.
-    return new Response(
-      "WebSocket upstream forwarding is not configured",
-      { status: 501 }
-    );
+    // Teruskan root / ke endpoint SSH WS yang terbukti berhasil.
+    const target = new URL("https://vpn.bizku.my.id/ssh-ws");
+
+    const headers = new Headers(request.headers);
+    headers.set("Host", "vpn.bizku.my.id");
+
+    const upstreamRequest = new Request(target, {
+      method: "GET",
+      headers,
+      redirect: "manual"
+    });
+
+    try {
+      return await fetch(upstreamRequest);
+    } catch (error) {
+      console.error("WEBSOCKET UPSTREAM ERROR", error);
+      return new Response("WebSocket upstream error", {
+        status: 502
+      });
+    }
   }
 };
