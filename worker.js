@@ -3,8 +3,9 @@ export default {
   async fetch(request) {
     const incoming = new URL(request.url);
     const path = incoming.pathname;
+    const hostname = incoming.hostname.toLowerCase();
 
-    // 1. SEMUA HOSTNAME UTAMA
+    // HOSTNAME YANG DIIZINKAN
     const allowedHosts = [
       "vpn.bizku.my.id",
       "ava.game.naver.com.vpn.bizku.my.id",
@@ -13,13 +14,11 @@ export default {
       "support.zoom.us.bizku.my.id"
     ];
 
-    const hostname = incoming.hostname.toLowerCase();
-
     if (!allowedHosts.includes(hostname)) {
       return new Response("OK", { status: 200 });
     }
 
-    // 2. HEADER REQUEST
+    // DETEKSI WEBSOCKET
     const upgrade = request.headers.get("Upgrade") || "";
     const connection = request.headers.get("Connection") || "";
     const isWebSocket = upgrade.toLowerCase() === "websocket";
@@ -34,7 +33,7 @@ export default {
       origin: request.headers.get("Origin")
     });
 
-    // 3. SEMUA REQUEST HTTP BIASA = 200 OK
+    // HTTP BIASA
     if (!isWebSocket) {
       return new Response("OK", {
         status: 200,
@@ -44,15 +43,17 @@ export default {
       });
     }
 
-    // 4. VALIDASI METHOD WEBSOCKET
+    // WEBSOCKET HARUS GET
     if (request.method !== "GET") {
       return new Response("GET Required", { status: 405 });
     }
 
-    // 5. PATH MAP
+    // PATH MAP
     const pathMap = {
-      "/": "/ssh-v10",
-      "/ssh-v10": "/ssh-v10",
+      "/": "/ssh-ws",
+      "/ssh-ws": "/ssh-ws",
+      "/ssh-v10": "/ssh-ws",
+
       "/gows": "/gows",
       "/sshws": "/sshws",
       "/ssh": "/ssh",
@@ -60,7 +61,6 @@ export default {
       "/websocket": "/websocket",
       "/ssh-websocket": "/ssh-websocket",
       "/ws-ssh": "/ws-ssh",
-      "/ssh-ws": "/ssh-ws",
       "/slowdns": "/slowdns",
       "/enhanced": "/enhanced",
       "/enhanced-ws": "/enhanced-ws",
@@ -91,7 +91,7 @@ export default {
       });
     }
 
-    // 6. FORWARD WEBSOCKET KE VPS
+    // FORWARD KE VPS
     try {
       const target = new URL(
         originPath + incoming.search,
